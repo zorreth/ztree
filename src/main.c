@@ -1,6 +1,24 @@
 #include <dirent.h>
 #include <stdio.h>
-#include <string.h>
+
+int invalid_dirname(char *dirname) {
+  // Invalidate "." and ".."
+  return dirname[0] == '.' &&
+         (dirname[1] == '\0' || (dirname[1] == '.' && dirname[2] == '\0'));
+}
+
+int count_files(const char *path) {
+  DIR *dir = opendir(path);
+  int n = 0;
+
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != NULL) {
+    if (invalid_dirname(entry->d_name) == 0)
+      n++;
+  }
+
+  return n;
+}
 
 void listdir(const char *path, size_t depth) {
   DIR *dir = opendir(path);
@@ -10,13 +28,20 @@ void listdir(const char *path, size_t depth) {
     return;
   }
 
+  int files_count = count_files(path);
+  int current_file = 1;
+
   struct dirent *entry;
   while ((entry = readdir(dir)) != NULL) {
-    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+    if (invalid_dirname(entry->d_name))
       continue;
 
     for (int i = 0; i < depth; i++) {
-      printf("| ");
+      if (i == depth - 1 && current_file == files_count) {
+        printf("└ ");
+      } else {
+        printf("│ ");
+      }
     }
 
     printf("%s\n", entry->d_name);
@@ -26,6 +51,8 @@ void listdir(const char *path, size_t depth) {
       snprintf(fullpath, sizeof(fullpath), "%s/%s", path, entry->d_name);
       listdir(fullpath, depth + 1);
     }
+
+    current_file++;
   }
 
   closedir(dir);
